@@ -1,0 +1,49 @@
+services:
+  database:
+    image: "postgres:16.0-alpine3.18"
+    env_file:
+      - .env.development
+    ports:
+      - "5432:5432"
+    networks:
+      - "waypoint-system"
+
+  database-manager:
+    image: "dpage/pgadmin4:9.13.0"
+    env_file:
+      - .env.development
+    ports:
+      - "80:80"
+    networks:
+      - "waypoint-system"
+
+  server:
+    container_name: "nodejs-express-server"
+    build: "./server"
+    env_file:
+      - .env.development
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    command: npx nodemon index.js
+    depends_on:
+      - database
+    networks:
+      - "waypoint-system"
+
+  client:
+    container_name: "svelte-client"
+    build: "./client"
+    env_file:
+      - .env.development
+    ports:
+      - "3000:3000"
+    depends_on:
+      - server
+    networks:
+      - "waypoint-system"
+
+networks:
+  waypoint-system:
