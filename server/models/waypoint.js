@@ -27,7 +27,14 @@ export default {
   },
 
   async delete(id) {
-    const query = 'DELETE FROM waypoints WHERE id = $1';
-    await pool.query(query, [id]);
+    const findQuery = 'SELECT sort_order FROM waypoints WHERE id = $1';
+    const { rows } = await pool.query(findQuery, [id]);
+    const { sort_order: oldSortOrder } = rows[0];
+
+    const deleteQuery = 'DELETE FROM waypoints WHERE id = $1';
+    await pool.query(deleteQuery, [id]);
+
+    const reorderQuery = 'UPDATE waypoints SET sort_order = sort_order - 1 WHERE sort_order > $1';
+    await pool.query(reorderQuery, [oldSortOrder]);
   }
 };
