@@ -33,7 +33,7 @@ export const createWaypoint = async (req, res) => {
     const created = await waypointModel.create(req.body);
     res.status(201).json({ created });
   } catch (err) {
-    res.status(500).json({ error: 'Update failed' });
+    res.status(500).json({ error: 'Creation failed' });
   }
 };
 
