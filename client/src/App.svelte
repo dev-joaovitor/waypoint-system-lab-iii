@@ -1,22 +1,25 @@
 <script>
   import { onMount } from 'svelte';
   import api from './lib/api.js';
-  import Sidebar from './lib/components/Sidebar.svelte';
   import Canvas from './lib/components/Canvas.svelte';
   import PathModal from './lib/components/PathModal.svelte';
+  import WaypointModal from './lib/components/WaypointModal.svelte';
 
+  // Data
   let paths = $state([]);
-  let isPathModalOpen = $state(false);
-  let selectedPathId = $state(null);
   let currentWaypoints = $state([]);
+  let selectedPathId = $state(null);
+  let waypointData = $state({});
+
+  // Error
   let error = $state(null);
 
+  // Modals
+  let isPathModalOpen = $state(false);
+  let isWaypointModalOpen = $state(false);
+
   onMount(async () => {
-    try {
-      paths = await api.getPaths();
-    } catch (err) {
-      error = err.message;
-    }
+    await loadPaths()
   });
 
   $effect(() => {
@@ -24,6 +27,14 @@
       loadWaypoints(selectedPathId);
     }
   })
+
+  async function loadPaths() {
+    try {
+      paths = await api.getPaths();
+    } catch (err) {
+      error = err.message;
+    }
+  }
 
   async function loadWaypoints(pathId) {
     try {
@@ -33,9 +44,53 @@
     }
   }
 
+  async function updateWaypoint(id, data) {
+    try {
+      await api.updateWaypoint(id, data);
+    } catch (err) {
+      error = err.message;
+    }
+  }
+
+  async function deleteWaypoint(id) {
+    try {
+      await api.deleteWaypoint(id);
+    } catch (err) {
+      error = err.message;
+    }
+  }
+
+  async function deletePath(id) {
+    await api.deletePath(id)
+    await loadPaths()
+
+    selectedPathId = paths?.[0] ?? null;
+  }
+
   function handlePathCreated(newPath) {
     paths = [...paths, newPath];
-    selectedPathId = newPath.id; // Auto-select the newly created path
+    selectedPathId = newPath.id;
+  }
+
+  function handleWaypointSubmitted(newWaypoint) {
+    if (newWaypoint.id) {
+      const index = currentWaypoints.findIndex(wp => wp.id === newWaypoint.id);
+      if (index !== -1) {
+        currentWaypoints[index] = newWaypoint;
+        return;
+      }
+    }
+    currentWaypoints = [...currentWaypoints, newWaypoint];
+    waypointData = {};
+  }
+
+  function openWaypointModal(newWaypointData) {
+    isWaypointModalOpen = true;
+    waypointData = newWaypointData;
+  }
+
+  function openPathModal() {
+    isPathModalOpen = true;
   }
 </script>
 
@@ -44,27 +99,31 @@
     <div class="error-banner">{error}</div>
   {/if}
 
-  <Sidebar
-    bind:paths
-    bind:selectedPathId
-    bind:currentWaypoints
-    bind:isPathModalOpen
-    refreshWaypoints={loadWaypoints}
-  />
-
   <PathModal
     bind:isOpen={isPathModalOpen}
     onPathCreated={handlePathCreated}
   />
 
+  <WaypointModal
+    bind:waypoint_data={waypointData}
+    bind:isOpen={isWaypointModalOpen}
+    onWaypointSubmitted={handleWaypointSubmitted}
+  />
+
   <Canvas
-    {currentWaypoints}
-    {selectedPathId}
+    bind:paths
+    bind:selectedPathId
+    bind:currentWaypoints
+    refreshWaypoints={loadWaypoints}
+    {updateWaypoint}
+    {deleteWaypoint}
+    {deletePath}
+    {openWaypointModal}
+    {openPathModal}
   />
 </main>
 
 <style>
-  /* Base structural styling. Using standard CSS variables for maintainability. */
   :global(body) {
     margin: 0;
     font-family: system-ui, sans-serif;
